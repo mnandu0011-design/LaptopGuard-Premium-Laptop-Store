@@ -45,12 +45,20 @@ The website aims to provide a simple, attractive and user-friendly laptop shoppi
 
 ```text
 LaptopGuard/
-│
-├── index.html
+├── index.html                 # Website structure
+├── css/
+│   └── styles.css             # All website styles
+├── js/
+│   ├── app.js                 # Main website functionality and routing
+│   ├── supabase.js            # Supabase client configuration
+│   ├── auth.js                # Sign in, sign up and session handling
+│   └── user-page.js           # Customer profile, cart, wishlist and orders
+├── supabase/
+│   └── migrations/            # Database schema and security migrations
 └── README.md
 ```
 
-**Note:** The complete website is developed in a single HTML file named `index.html`, containing the website's structure, styling and JavaScript functionality.
+The frontend is separated into HTML, CSS and JavaScript files. Supabase provides the hosted backend services (Authentication, PostgreSQL database, Row Level Security and database functions).
 
 ## 🚀 How to Run the Project
 
