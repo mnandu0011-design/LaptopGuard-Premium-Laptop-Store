@@ -1728,8 +1728,8 @@ function renderCheckoutView() { if(!window.LGAuth || !LGAuth.getUser()){showToas
         <div class="form-group"><label>Full Street Address *</label><input id="checkout-address" type="text" required placeholder="Street address, city, state, PIN"></div>
         <div class="form-group"><label>Payment Method *</label>
           <select id="checkout-payment" style="width:100%; padding:12px; background:#141211; border:1px solid var(--c-border); color:#fff; border-radius:10px;">
-            <option>Cash on Delivery</option><option>UPI (payment collected separately)</option>
-            <option>Credit / Debit Card (payment collected separately)</option>
+            <option>Cash on Delivery</option><option value="UPI">UPI (payment collected separately)</option>
+            <option value="Card">Credit / Debit Card (payment collected separately)</option>
             
           </select>
         </div>
