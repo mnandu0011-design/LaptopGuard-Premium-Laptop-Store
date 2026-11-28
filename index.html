@@ -1181,8 +1181,8 @@ let wishlist = JSON.parse(localStorage.getItem('lg_wishlist') || '[]');
 Object.defineProperty(window,'cart',{get:()=>cart,set:value=>{cart=value;}});
 Object.defineProperty(window,'wishlist',{get:()=>wishlist,set:value=>{wishlist=value;}});
 
-function saveCart() { localStorage.setItem('lg_cart', JSON.stringify(cart)); updateBadges(); return window.LGAuth ? LGAuth.saveCart(cart) : Promise.resolve({error:null}); }
-function saveWishlist() { localStorage.setItem('lg_wishlist', JSON.stringify(wishlist)); updateBadges(); if(window.LGAuth) LGAuth.saveWishlist(wishlist); }
+function saveCart() { localStorage.setItem('lg_cart', JSON.stringify(cart)); updateBadges(); return window.LGAuth && LGAuth.getUser() ? LGAuth.saveCart(cart) : Promise.resolve({error:null}); }
+function saveWishlist() { localStorage.setItem('lg_wishlist', JSON.stringify(wishlist)); updateBadges(); if(window.LGAuth && LGAuth.getUser()) LGAuth.saveWishlist(wishlist); }
 function updateBadges() {
   const bCart = document.getElementById('badge-cart');
   const bWish = document.getElementById('badge-wish');
