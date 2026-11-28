@@ -1,78 +1,109 @@
-# LaptopGuard Backend API
+# LaptopGuard – Express.js Backend
 
-This folder contains the Node.js + Express backend API for the LaptopGuard project. Supabase remains the hosted authentication and PostgreSQL database provider.
-
-## Features
-
-- Public laptop, brand and category endpoints.
-- Authenticated customer profile endpoints.
-- Authenticated cart and order-history endpoints.
-- Order placement through the existing `place_order` PostgreSQL function.
-- Authenticated contact-message endpoint.
-- Supabase Row Level Security is preserved: each request uses the signed-in user's access token.
+This folder contains the Node.js and Express.js REST API for the LaptopGuard Premium Laptop Store project. Supabase provides authentication and the PostgreSQL database.
 
 ## Requirements
 
-- Node.js 20 or newer.
-- The existing LaptopGuard Supabase project.
-- A Supabase project URL and **publishable** key.
+- Node.js 20 or newer
+- npm
+- A Supabase project URL
+- A Supabase public publishable key
 
-## Run locally
+## Backend files
 
-1. Open a terminal in this folder.
-2. Install dependencies: `npm install`.
+```text
+backend/
+├── server.js       # Express application, middleware, API routes and server startup
+├── package.json    # Dependencies and npm scripts
+├── .env.example    # Environment-variable template
+└── README.md       # Backend instructions
+```
+
+## Setup and run locally
+
+1. Open a terminal in this `backend` folder.
+2. Install the packages:
+
+   ```bash
+   npm install
+   ```
+
 3. Copy `.env.example` to `.env`.
-4. Add your Supabase URL and publishable key to `.env`.
-5. Set `FRONTEND_ORIGIN` to the exact origin serving the frontend.
-6. Start the API: `npm start`.
-7. Open `http://localhost:3000/api/health`.
+4. Open `.env` and enter your Supabase project URL and public publishable key.
+5. Set `FRONTEND_ORIGIN` to the exact origin used by your frontend. For example, a local Live Server origin may be `http://localhost:5500`.
+6. Start the server:
 
-## API routes
+   ```bash
+   npm start
+   ```
 
-| Method | Route | Access |
+7. Open [http://localhost:3000/api/health](http://localhost:3000/api/health). A successful response should show the API status as `ok`.
+
+For development with Node's watch mode, run `npm run dev`.
+
+## Environment variables
+
+| Variable | Description |
+|---|---|
+| `PORT` | Port for the API. Defaults to `3000`; hosting providers may supply this automatically. |
+| `SUPABASE_URL` | URL of your Supabase project. |
+| `SUPABASE_PUBLISHABLE_KEY` | Public publishable key for your Supabase project. |
+| `FRONTEND_ORIGIN` | Allowed frontend origin. Multiple exact origins can be comma-separated. |
+| `NODE_ENV` | Set to `production` when deployed. |
+
+Use the names shown in `.env.example`. Do not commit your real `.env` file.
+
+## API endpoints
+
+| Method | Endpoint | Access |
 |---|---|---|
 | GET | `/api/health` | Public |
 | GET | `/api/products` | Public |
 | GET | `/api/brands` | Public |
 | GET | `/api/categories` | Public |
-| GET | `/api/me` | Signed in |
-| PUT | `/api/me` | Signed in |
-| GET | `/api/cart` | Signed in |
-| GET | `/api/orders` | Signed in |
-| POST | `/api/orders` | Signed in |
-| POST | `/api/contact` | Signed in |
+| GET | `/api/me` | Authentication required |
+| PUT | `/api/me` | Authentication required |
+| GET | `/api/cart` | Authentication required |
+| GET | `/api/orders` | Authentication required |
+| POST | `/api/orders` | Authentication required |
+| POST | `/api/contact` | Authentication required |
 
-For protected routes, send the user's Supabase access token:
+### Authentication for protected endpoints
+
+Send the signed-in user's Supabase access token in the request header:
 
 ```http
-Authorization: Bearer USER_ACCESS_TOKEN
+Authorization: Bearer YOUR_SUPABASE_ACCESS_TOKEN
 Content-Type: application/json
 ```
 
-## Deploy on Render
+The API validates the token with Supabase Auth and uses that user's token for database requests. Supabase Row Level Security continues to control access to customer records.
 
-Create a **Web Service** from this GitHub repository:
+## Deploy with Render
 
-- Root Directory: `backend`
-- Build Command: `npm install`
-- Start Command: `npm start`
+Create a new **Web Service** connected to this GitHub repository and configure:
 
-Add these environment variables in Render:
+- **Root Directory:** `backend`
+- **Build Command:** `npm install`
+- **Start Command:** `npm start`
+
+Add these environment variables in the Render service settings:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `FRONTEND_ORIGIN` (the exact deployed frontend origin)
-- `NODE_ENV=production`
+- `FRONTEND_ORIGIN` — your deployed frontend origin
+- `NODE_ENV` — `production`
 
-Render provides the `PORT` environment variable automatically.
+Render supplies the `PORT` variable automatically. After deployment, test the service's `/api/health` endpoint.
 
-## Security notes
+## Security
 
-- Never add a Supabase `service_role` key or secret key to this folder, frontend code, or GitHub.
-- The API verifies the bearer token with Supabase Auth and forwards that token to database requests.
-- Database Row Level Security remains responsible for customer data ownership.
-- The API does not process card or UPI payments. The current checkout is a college-project/demo order flow.
+- Never use a Supabase service-role key or secret key in this API or in frontend code.
+- Never commit the real `.env` file.
+- Keep Row Level Security enabled for tables containing customer data.
+- Protected API requests must include a valid signed-in user's access token.
+- The checkout endpoint creates a demo order through the existing database function. This project does not process real card or UPI payments.
 
-## Frontend integration
+## Frontend integration status
 
-The existing browser frontend currently calls Supabase directly for its current features. These API routes are an additional backend layer and must be configured with a deployed API URL before the frontend is changed to call them.
+The current website frontend still connects directly to Supabase. This Express API is a separate backend service and the frontend has not yet been configured to send its requests to the deployed API URL. Deploying this API alone does not automatically connect it to the website.
