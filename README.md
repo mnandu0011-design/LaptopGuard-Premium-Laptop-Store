@@ -40,6 +40,8 @@ The website aims to provide a simple, attractive and user-friendly laptop shoppi
 - **HTML5** – Website structure.
 - **CSS3** – Styling and layout.
 - **JavaScript** – Website interactions and functionality.
+- **Node.js + Express** – Backend REST API.
+- **Supabase Auth + PostgreSQL** – Authentication, database and Row Level Security.
 
 ## 📁 Project Structure
 
@@ -55,6 +57,12 @@ LaptopGuard/
 │   └── user-page.js           # Customer profile, cart, wishlist and orders
 ├── supabase/
 │   └── migrations/            # Database schema and security migrations
+├── backend/
+│   ├── server.js               # Express API routes and authentication
+│   ├── package.json            # Backend dependencies and scripts
+│   ├── .env.example            # Backend environment variable template
+│   └── README.md               # Backend setup and API documentation
+├── .gitignore
 └── README.md
 ```
 
@@ -125,3 +133,12 @@ This static website uses Supabase Auth and the Supabase Data API from the browse
 6. Sign out, then sign in again; the cart, saved items and orders should load from Supabase.
 
 The SQL applied to the connected Supabase project is tracked in `supabase/migrations/20261128091600_laptopguard_cart_rls_and_account_indexes.sql`.
+
+
+## Backend API (Node.js + Express)
+
+The `backend/` folder contains a REST API for products, brands, categories, customer profiles, cart, orders and contact messages. It verifies Supabase user access tokens and uses the signed-in user's database permissions so Row Level Security continues to protect customer data.
+
+To run it locally, open the `backend/` folder, run `npm install`, copy `.env.example` to `.env`, fill in the Supabase URL and publishable key, then run `npm start`. See [backend/README.md](backend/README.md) for all endpoints and Render deployment settings.
+
+The current frontend continues to use its existing direct Supabase integration. The new Express API is available as a separate backend service and the frontend must be configured to call its deployed URL before those pages use the API.
