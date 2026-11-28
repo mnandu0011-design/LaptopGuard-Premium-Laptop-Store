@@ -88,3 +88,32 @@ This project is developed for educational and portfolio purposes.
 ---
 
 ⭐ **Thank you for visiting LaptopGuard!**
+
+## Supabase setup (GitHub Pages)
+
+This static website uses Supabase Auth and the Supabase Data API from the browser. The frontend uses only the project's public publishable key; never place a service-role or secret key in this repository.
+
+1. In Supabase, open **Authentication → URL Configuration**.
+2. Set **Site URL** to `https://mnandu0011-design.github.io/LaptopGuard-Premium-Laptop-Store/`.
+3. Add that exact URL under **Redirect URLs**. Also add `http://localhost:5500/**` if using VS Code Live Server locally.
+4. Under **Authentication → Providers → Email**, enable email/password sign-in and decide whether email confirmation is required. If enabled, users must click the confirmation email before password login works.
+5. In **Project Settings → API**, use the Project URL and publishable key in `js/supabase.js`. Never use the service_role key in browser code.
+6. The GitHub Pages deployment is static hosting; it does not run a private backend server. Supabase Auth, Postgres, RLS and RPCs provide the backend services.
+
+## User page and customer data
+
+- Open **User Page** in the site navigation or visit `#/user` after deployment.
+- Signed-in users can view/edit their profile, cart, wishlist and order history.
+- Cart updates use the existing `cart` table and its unique `(user_id, product_id)` key. The customer's rows are isolated by RLS.
+- Order history is read-only for customers. Checkout uses the existing validated `place_order` RPC; customers cannot directly edit order status.
+
+## Verify
+
+1. Open the deployed GitHub Pages URL and create an account using an email you can access.
+2. If email confirmation is enabled, click the message's confirmation link and return to the same GitHub Pages site.
+3. Sign in and open **User Page**. Save a profile name/phone.
+4. Add a laptop to cart, open Cart, and change its quantity. In Supabase **Table Editor → public.cart**, verify the signed-in user's `user_id`, `product_id` and `quantity`.
+5. Open **public.profiles** to verify profile details and **public.wishlist** for saved items. Place a demo order to test **public.orders** and **public.order_items**.
+6. Sign out, then sign in again; the cart, saved items and orders should load from Supabase.
+
+The SQL applied to the connected Supabase project is tracked in `supabase/migrations/20261128091600_laptopguard_cart_rls_and_account_indexes.sql`.
