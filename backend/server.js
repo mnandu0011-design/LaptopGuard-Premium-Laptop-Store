@@ -30,6 +30,12 @@ app.use(cors({
 
 app.use(express.json({ limit: "20kb" }));
 
+function publicClient() {
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 function userClient(accessToken) {
   return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -68,21 +74,21 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.get("/api/products", async (_req, res) => {
-  const client = userClient("");
+  const client = publicClient();
   const { data, error } = await client.from("products").select("*").order("id");
   if (error) return sendDatabaseError(res, error, 500);
   return res.json({ data });
 });
 
 app.get("/api/brands", async (_req, res) => {
-  const client = userClient("");
+  const client = publicClient();
   const { data, error } = await client.from("brands").select("*").order("name");
   if (error) return sendDatabaseError(res, error, 500);
   return res.json({ data });
 });
 
 app.get("/api/categories", async (_req, res) => {
-  const client = userClient("");
+  const client = publicClient();
   const { data, error } = await client.from("categories").select("*").order("name");
   if (error) return sendDatabaseError(res, error, 500);
   return res.json({ data });
