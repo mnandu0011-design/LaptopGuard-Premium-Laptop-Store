@@ -1,2 +1,260 @@
-(()=>{const sb=window.supabaseClient;const APP_URL='https://mnandu0011-design.github.io/LaptopGuard-Premium-Laptop-Store/';let user=null;let resetBusy=false;let resetCooldownUntil=0;const $=id=>document.getElementById(id);function msg(s,t='error'){const n=$('auth-alert');if(n){n.className='auth-alert show '+t;n.textContent=s;}}function setTab(t){const l=t==='login';$('auth-login-tab').classList.toggle('active',l);$('auth-signup-tab').classList.toggle('active',!l);$('auth-login-form').style.display=l?'block':'none';$('auth-signup-form').style.display=l?'none':'block';$('auth-submit').textContent=l?'Sign In':'Create Account';$('auth-alert').className='auth-alert';}function render(){if(user){$('main-view').innerHTML='<section class="auth-shell"><h2>Your Account</h2><p>'+String(user.email).replace(/[&<>]/g,'')+'</p><button class="btn-gold auth-submit" onclick="LGAuth.signOut()">Sign Out</button></section>';return;}$('main-view').innerHTML='<section class="auth-shell"><div style="text-align:center"><h1 style="color:var(--gold)">◆ LaptopGuard</h1><h2>Welcome to your account</h2><p style="color:var(--text-muted)">Sign in to sync your cart, wishlist and orders.</p></div><div class="auth-tabs"><button id="auth-login-tab" class="auth-tab active" onclick="LGAuth.setTab(\'login\')">Login</button><button id="auth-signup-tab" class="auth-tab" onclick="LGAuth.setTab(\'signup\')">Sign Up</button></div><div id="auth-alert" class="auth-alert" role="status"></div><form id="auth-login-form"><div class="form-group"><label>Email</label><input id="login-email" type="email" required autocomplete="email"></div><div class="form-group"><label>Password</label><input id="login-password" type="password" required minlength="6"></div><button id="auth-submit" class="btn-gold auth-submit">Sign In</button><button type="button" onclick="LGAuth.resetPassword()" style="color:var(--gold);margin-top:12px">Forgot password?</button></form><form id="auth-signup-form" style="display:none"><div class="form-group"><label>Full name</label><input id="signup-name" required maxlength="120"></div><div class="form-group"><label>Email</label><input id="signup-email" type="email" required></div><div class="form-group"><label>Password (minimum 6 characters)</label><input id="signup-password" type="password" required minlength="6"></div><button class="btn-gold auth-submit">Create Account</button></form></section>';$('auth-login-form').addEventListener('submit',login);$('auth-signup-form').addEventListener('submit',signup);}async function profile(){if(user){const r=await sb.from('profiles').upsert({id:user.id,full_name:user.user_metadata?.full_name||'',email:user.email},{onConflict:'id'});if(r.error)console.warn(r.error.message);}}async function sync(){if(!user)return;const localCart=window.cart||[];const localWish=window.wishlist||[];const [c,w]=await Promise.all([sb.from('cart').select('product_id,quantity').eq('user_id',user.id),sb.from('wishlist').select('product_id').eq('user_id',user.id)]);if(!c.error){if(c.data.length){window.cart=c.data.map(x=>({id:+x.product_id,qty:x.quantity}));}else if(localCart.length){window.cart=localCart;await saveCart(localCart);}localStorage.setItem('lg_cart',JSON.stringify(window.cart));}if(!w.error){if(w.data.length){window.wishlist=w.data.map(x=>+x.product_id);}else if(localWish.length){window.wishlist=localWish;await saveWishlist(localWish);}localStorage.setItem('lg_wishlist',JSON.stringify(window.wishlist));}window.updateBadges?.();}async function login(e){e.preventDefault();const b=$('auth-submit');const email=$('login-email').value.trim();const password=$('login-password').value;const oldResend=$('resend-confirmation-btn');if(oldResend)oldResend.style.display='none';b.disabled=true;b.innerHTML='<span class="auth-spinner"></span>Signing in…';try{const r=await sb.auth.signInWithPassword({email,password});if(r.error){const m=(r.error.message||'').toLowerCase();if(m.includes('email not confirmed')){msg('Your email address is not confirmed yet. Once email delivery is fixed, resend the confirmation email below.');showResendButton();}else if(m.includes('invalid login credentials')){msg('Invalid email or password. If you have not confirmed your email yet, use Resend confirmation email below. Otherwise check your password or use Forgot password.');showResendButton();}else if(m.includes('too many requests')||m.includes('rate limit')){msg('Too many login attempts. Please wait a few minutes and try again.');}else{msg(r.error.message||'Unable to sign in. Please try again.');}return;}user=r.data.user;await profile();await sync();msg('Login successful!','success');setTimeout(()=>navigate('#/'),600);}catch(err){console.error('LaptopGuard login error:',err);msg('Could not connect to the authentication service. Check your internet connection and try again.');}finally{b.disabled=false;b.textContent='Sign In';}}function showResendButton(){let rb=$('resend-confirmation-btn');if(!rb){rb=document.createElement('button');rb.id='resend-confirmation-btn';rb.type='button';rb.className='btn-ghost';rb.style='width:100%;margin-top:12px;color:var(--gold)';rb.textContent='Resend confirmation email';$('auth-alert').after(rb);rb.addEventListener('click',resendConfirmation);}rb.style.display='block';}async function resendConfirmation(){const email=$('login-email').value.trim();if(!email)return msg('Enter your email address first.');const b=$('resend-confirmation-btn');b.disabled=true;b.textContent='Sending…';const r=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:APP_URL}});b.disabled=false;b.textContent='Resend confirmation email';const errorText=r.error?.message||'';const friendly=/gmail\.com domain is not verified|domain is not verified|550.*not verified/i.test(errorText)?'Email delivery is blocked because Resend is using an unverified sender domain. In Supabase → Authentication → Emails, set Sender email to an address on a domain verified in Resend (not a Gmail address), then save SMTP settings.':/rate limit|over_email_send_rate_limit/i.test(errorText)?'Supabase email limit reached. Wait before retrying and confirm Custom SMTP is configured.':/email_address_not_authorized/i.test(errorText)?'The email provider does not authorize this recipient yet. Verify Custom SMTP and sender-domain settings.':errorText;msg(r.error?friendly:'Confirmation email sent. Check Inbox, Spam and Promotions.',r.error?'error':'success');}async function signup(e){e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Creating account…';const r=await sb.auth.signUp({email:$('signup-email').value.trim(),password:$('signup-password').value,options:{data:{full_name:$('signup-name').value.trim()},emailRedirectTo:APP_URL}});b.disabled=false;b.textContent='Create Account';if(r.error){const m=r.error.message||'Account creation failed.';if(/gmail\.com domain is not verified|domain is not verified|550.*not verified/i.test(m)||/error sending confirmation email/i.test(m))return msg('Confirmation email could not be delivered. Supabase logs show Resend rejected the sender because its domain is not verified. In Supabase → Authentication → Emails, set Sender email to an address on a domain verified in Resend (not @gmail.com), then save SMTP settings.','error');if(/rate limit|over_email_send_rate_limit/i.test(m))return msg('Supabase has temporarily blocked signup emails because the project email limit was reached. Wait before retrying and verify Custom SMTP is configured.','error');if(/email_address_not_authorized/i.test(m))return msg('The email provider does not authorize this recipient. Check Custom SMTP and sender-domain settings.','error');return msg(m,'error');}if(r.data.session){user=r.data.user;await profile();await sync();msg('Account created!','success');setTimeout(()=>navigate('#/'),600);}else msg('Account created. Check your email to confirm, then log in.','success');}async function saveCart(a){if(!user)return {error:new Error('Sign in to save your cart.')};const rows=(a||[]).filter(x=>Number(x.id)>0&&Number(x.qty)>=1).map(x=>({user_id:user.id,product_id:Number(x.id),quantity:Math.min(10,Number(x.qty))}));const current=await sb.from('cart').select('product_id').eq('user_id',user.id);if(current.error)return current;if(rows.length){const saved=await sb.from('cart').upsert(rows,{onConflict:'user_id,product_id'});if(saved.error){console.error('Cart upsert failed:',saved.error);return saved;}}const keep=rows.map(x=>x.product_id);const remove=(current.data||[]).map(x=>x.product_id).filter(id=>!keep.includes(id));if(!keep.length)return await sb.from('cart').delete().eq('user_id',user.id);if(remove.length)return await sb.from('cart').delete().eq('user_id',user.id).in('product_id',remove);return {error:null};}async function saveWishlist(a){if(!user)return;await sb.from('wishlist').delete().eq('user_id',user.id);if(a.length){const r=await sb.from('wishlist').insert(a.map(x=>({user_id:user.id,product_id:x})));if(r.error)console.warn(r.error.message);}}async function reset(){const email=$('login-email').value.trim();if(!email)return msg('Enter your email address first.');if(resetBusy)return msg('Please wait while the reset request is processed.');if(Date.now()<resetCooldownUntil)return msg('Please wait 60 seconds before requesting another reset email.');resetBusy=true;resetCooldownUntil=Date.now()+60000;const b=$('auth-login-form')?.querySelector('button[onclick*=resetPassword]');if(b){b.disabled=true;b.textContent='Sending reset link…';}try{const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});if(r.error){const m=r.error.message||'Unable to send reset email.';if(/rate limit|over_email_send_rate_limit/i.test(m))msg('Supabase email limit reached. The reset email was not sent. Configure Custom SMTP in Supabase Authentication → SMTP Settings, then request a new link.','error');else if(/email_address_not_authorized/i.test(m))msg('Supabase default email service cannot send to this address. Configure Custom SMTP to deliver password reset emails.','error');else msg(m,'error');}else msg('If this email has an account, a password reset link will arrive. Check Inbox and Spam.','success');}catch(e){msg(e.message||'Unable to send reset email.','error');}finally{resetBusy=false;if(b){b.disabled=false;b.textContent='Forgot password?';}}}async function signOut(){await sb.auth.signOut();user=null;render();}function renderRecovery(){const root=$('main-view');if(!root)return;root.innerHTML='<section class="auth-shell"><div style="text-align:center"><h2 style="color:var(--gold)">Choose a New Password</h2><p style="color:var(--text-muted);margin:10px 0 22px">Your recovery link is verified. Enter a new password below.</p></div><div id="recovery-alert" class="auth-alert" role="status"></div><form id="recovery-form"><div class="form-group"><label>New password</label><input id="recovery-password" type="password" minlength="8" autocomplete="new-password" required></div><div class="form-group"><label>Confirm new password</label><input id="recovery-confirm" type="password" minlength="8" autocomplete="new-password" required></div><button class="btn-gold auth-submit" type="submit">Update Password</button></form></section>';const form=$('recovery-form');form.addEventListener('submit',async e=>{e.preventDefault();const p=$('recovery-password').value,c=$('recovery-confirm').value;if(p.length<8)return recoveryMsg('Use at least 8 characters.');if(p!==c)return recoveryMsg('The passwords do not match.');const b=form.querySelector('button');b.disabled=true;b.textContent='Updating…';const result=await sb.auth.updateUser({password:p});b.disabled=false;b.textContent='Update Password';if(result.error)return recoveryMsg(result.error.message);recoveryMsg('Password updated. Please sign in with your new password.','success');await sb.auth.signOut();user=null;setTimeout(()=>{history.replaceState(null,'',APP_URL);navigate('#/auth');render();},1200);});}function recoveryMsg(t,type='error'){const n=$('recovery-alert');if(n){n.className='auth-alert show '+type;n.textContent=t;}}sb.auth.onAuthStateChange((event,s)=>{user=s?.user||null;const b=$('auth-nav-button');if(b)b.textContent=user?'Account':'Login';if(event==='PASSWORD_RECOVERY'){renderRecovery();return;}if(user)profile().then(sync);});sb.auth.getSession().then(async x=>{user=x.data.session?.user||null;const b=$('auth-nav-button');if(b)b.textContent=user?'Account':'Login';if(user){await profile();await sync();if(new URLSearchParams(location.search).get('recovery')==='1'||location.hash.includes('type=recovery'))renderRecovery();}});document.addEventListener('submit',async e=>{if(e.target.id==='lg-contact-form'){e.preventDefault();if(!user){showToast('Please log in to send a message');navigate('#/auth');return;}const form=e.target;const data={user_id:user.id,full_name:form.elements.full_name.value.trim(),email:form.elements.email.value.trim(),message:form.elements.message.value.trim()};const saved=await sb.from('contact_messages').insert(data);if(saved.error){showToast('Message could not be saved: '+saved.error.message);return;}showToast('Message saved successfully');form.reset();}
-if(e.target.id==='lg-checkout-form'){e.preventDefault();if(!user)return navigate('#/auth');const items=window.cart||[];if(!items.length)return showToast('Your cart is empty');await saveCart(items);const payment=$('checkout-payment').value;const result=await sb.rpc('place_order',{p_name:$('checkout-name').value.trim(),p_phone:$('checkout-phone').value.trim(),p_address:$('checkout-address').value.trim(),p_payment:payment});if(result.error)return showToast('Order could not be placed: '+result.error.message);window.cart=[];localStorage.setItem('lg_cart','[]');updateBadges();showToast('Order saved successfully. Order #'+result.data);setTimeout(()=>navigate('#/track'),700);}});window.LGAuth={renderAuth:render,setTab:setTab,signOut:signOut,resetPassword:reset,getUser:()=>user,saveCart:saveCart,saveWishlist:saveWishlist};if(location.hash.startsWith('#/auth'))render();})();
+(()=>{
+  const sb=window.supabaseClient;
+  const $=id=>document.getElementById(id);
+  let user=null;
+
+  function showMessage(message,type='error'){
+    const node=$('auth-alert');
+    if(node){node.className='auth-alert show '+type;node.textContent=message;}
+  }
+
+  function setTab(tab){
+    const login=tab==='login';
+    $('auth-login-tab')?.classList.toggle('active',login);
+    $('auth-signup-tab')?.classList.toggle('active',!login);
+    $('auth-login-form').style.display=login?'block':'none';
+    $('auth-signup-form').style.display=login?'none':'block';
+    $('auth-alert').className='auth-alert';
+  }
+
+  function render(){
+    if(user){
+      $('main-view').innerHTML='<section class="auth-shell"><h2 style="color:var(--gold)">Your Account</h2><p style="margin:14px 0;color:var(--text-muted)">'+escapeText(user.email||'')+'</p><button class="btn-gold auth-submit" onclick="LGAuth.signOut()">Sign Out</button></section>';
+      return;
+    }
+    $('main-view').innerHTML=`
+      <section class="auth-shell">
+        <div style="text-align:center">
+          <h1 style="color:var(--gold)">◆ LaptopGuard</h1>
+          <h2>Welcome to your account</h2>
+          <p style="color:var(--text-muted)">Create an account or sign in to save your cart and orders.</p>
+        </div>
+        <div class="auth-tabs">
+          <button id="auth-login-tab" class="auth-tab active" type="button" onclick="LGAuth.setTab('login')">Sign In</button>
+          <button id="auth-signup-tab" class="auth-tab" type="button" onclick="LGAuth.setTab('signup')">Create Account</button>
+        </div>
+        <div id="auth-alert" class="auth-alert" role="status" aria-live="polite"></div>
+        <form id="auth-login-form">
+          <div class="form-group"><label for="login-email">Email</label><input id="login-email" type="email" required autocomplete="email"></div>
+          <div class="form-group"><label for="login-password">Password</label><input id="login-password" type="password" required autocomplete="current-password" minlength="6"></div>
+          <button id="auth-login-submit" class="btn-gold auth-submit" type="submit">Sign In</button>
+        </form>
+        <form id="auth-signup-form" style="display:none">
+          <div class="form-group"><label for="signup-name">Full name</label><input id="signup-name" type="text" required maxlength="120" autocomplete="name"></div>
+          <div class="form-group"><label for="signup-email">Email</label><input id="signup-email" type="email" required autocomplete="email"></div>
+          <div class="form-group"><label for="signup-password">Password (minimum 6 characters)</label><input id="signup-password" type="password" required minlength="6" autocomplete="new-password"></div>
+          <button id="auth-signup-submit" class="btn-gold auth-submit" type="submit">Create Account</button>
+        </form>
+      </section>`;
+    $('auth-login-form').addEventListener('submit',login);
+    $('auth-signup-form').addEventListener('submit',signup);
+  }
+
+  function escapeText(value){
+    return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+  async function saveProfile(){
+    if(!user)return;
+    const result=await sb.from('profiles').upsert({
+      id:user.id,
+      full_name:user.user_metadata?.full_name||'',
+      email:user.email||''
+    },{onConflict:'id'});
+    if(result.error)console.error('Profile save failed:',result.error.message);
+  }
+
+  async function syncSavedItems(){
+    if(!user)return;
+    const localCart=window.cart||[];
+    const localWishlist=window.wishlist||[];
+    const [cartResult,wishResult]=await Promise.all([
+      sb.from('cart').select('product_id,quantity').eq('user_id',user.id),
+      sb.from('wishlist').select('product_id').eq('user_id',user.id)
+    ]);
+    if(!cartResult.error){
+      if(cartResult.data.length)window.cart=cartResult.data.map(row=>({id:Number(row.product_id),qty:row.quantity}));
+      else if(localCart.length)await saveCart(localCart);
+      localStorage.setItem('lg_cart',JSON.stringify(window.cart||[]));
+    }
+    if(!wishResult.error){
+      if(wishResult.data.length)window.wishlist=wishResult.data.map(row=>Number(row.product_id));
+      else if(localWishlist.length)await saveWishlist(localWishlist);
+      localStorage.setItem('lg_wishlist',JSON.stringify(window.wishlist||[]));
+    }
+    window.updateBadges?.();
+  }
+
+  async function login(event){
+    event.preventDefault();
+    const button=$('auth-login-submit');
+    button.disabled=true;button.textContent='Signing in…';
+    try{
+      const result=await sb.auth.signInWithPassword({
+        email:$('login-email').value.trim(),
+        password:$('login-password').value
+      });
+      if(result.error){
+        const message=result.error.message||'Unable to sign in.';
+        if(/email not confirmed/i.test(message)){
+          showMessage('Email confirmation is still enabled in Supabase. The project owner must turn off Confirm email under Authentication → Sign In / Providers → Email.');
+        }else if(/invalid login credentials/i.test(message)){
+          showMessage('Email or password is incorrect. Check both details and try again.');
+        }else if(/rate limit|too many requests/i.test(message)){
+          showMessage('Too many attempts. Please wait a few minutes and try again.');
+        }else showMessage(message);
+        return;
+      }
+      user=result.data.user;
+      await saveProfile();
+      await syncSavedItems();
+      showMessage('Sign in successful.','success');
+      setTimeout(()=>navigate('#/'),500);
+    }catch(error){
+      console.error('Sign in error:',error);
+      showMessage('Could not connect to Supabase. Check your internet connection and try again.');
+    }finally{
+      button.disabled=false;button.textContent='Sign In';
+    }
+  }
+
+  async function signup(event){
+    event.preventDefault();
+    const button=$('auth-signup-submit');
+    const fullName=$('signup-name').value.trim();
+    const email=$('signup-email').value.trim();
+    const password=$('signup-password').value;
+    if(!fullName)return showMessage('Please enter your full name.');
+    if(password.length<6)return showMessage('Password must contain at least 6 characters.');
+    button.disabled=true;button.textContent='Creating account…';
+    try{
+      const result=await sb.auth.signUp({
+        email,
+        password,
+        options:{data:{full_name:fullName}}
+      });
+      if(result.error){
+        const message=result.error.message||'Account creation failed.';
+        if(/already registered|already exists/i.test(message))showMessage('This email already has an account. Please use Sign In.');
+        else if(/rate limit|too many requests/i.test(message))showMessage('Supabase signup limit reached. Wait a few minutes before trying again.');
+        else showMessage(message);
+        return;
+      }
+      if(result.data.session&&result.data.user){
+        user=result.data.user;
+        await saveProfile();
+        await syncSavedItems();
+        showMessage('Account created successfully. You are now signed in.','success');
+        setTimeout(()=>navigate('#/'),700);
+      }else{
+        showMessage('The account was created, but Supabase is still asking for email confirmation. Turn off Confirm email in Supabase Authentication settings, then sign in.','success');
+        setTab('login');
+        $('login-email').value=email;
+      }
+    }catch(error){
+      console.error('Sign up error:',error);
+      showMessage('Could not connect to Supabase. Check your internet connection and try again.');
+    }finally{
+      button.disabled=false;button.textContent='Create Account';
+    }
+  }
+
+  async function saveCart(items){
+    if(!user)return {error:new Error('Please sign in to save your cart.')};
+    const rows=(items||[]).filter(item=>Number(item.id)>0&&Number(item.qty)>=1)
+      .map(item=>({user_id:user.id,product_id:Number(item.id),quantity:Math.min(10,Number(item.qty))}));
+    const current=await sb.from('cart').select('product_id').eq('user_id',user.id);
+    if(current.error)return current;
+    if(rows.length){
+      const saved=await sb.from('cart').upsert(rows,{onConflict:'user_id,product_id'});
+      if(saved.error)return saved;
+    }
+    const keep=rows.map(row=>row.product_id);
+    const remove=(current.data||[]).map(row=>row.product_id).filter(id=>!keep.includes(id));
+    if(!keep.length)return await sb.from('cart').delete().eq('user_id',user.id);
+    if(remove.length)return await sb.from('cart').delete().eq('user_id',user.id).in('product_id',remove);
+    return {error:null};
+  }
+
+  async function saveWishlist(items){
+    if(!user)return {error:new Error('Please sign in to save your wishlist.')};
+    const cleared=await sb.from('wishlist').delete().eq('user_id',user.id);
+    if(cleared.error)return cleared;
+    if(items?.length){
+      return await sb.from('wishlist').insert(items.map(id=>({user_id:user.id,product_id:Number(id)})));
+    }
+    return {error:null};
+  }
+
+  async function signOut(){
+    const result=await sb.auth.signOut();
+    if(result.error){showToast('Could not sign out: '+result.error.message);return;}
+    user=null;render();navigate('#/');
+  }
+
+  sb.auth.onAuthStateChange((event,session)=>{
+    user=session?.user||null;
+    const button=$('auth-nav-button');
+    if(button)button.textContent=user?'Account':'Login';
+    if(user&&event==='SIGNED_IN'){
+      Promise.resolve().then(async()=>{await saveProfile();await syncSavedItems();});
+    }
+    if(!user&&event==='SIGNED_OUT'&&location.hash.startsWith('#/auth'))render();
+  });
+
+  sb.auth.getSession().then(async result=>{
+    user=result.data.session?.user||null;
+    const button=$('auth-nav-button');
+    if(button)button.textContent=user?'Account':'Login';
+    if(user){await saveProfile();await syncSavedItems();}
+    if(location.hash.startsWith('#/auth'))render();
+  });
+
+  document.addEventListener('submit',async event=>{
+    if(event.target.id==='lg-contact-form'){
+      event.preventDefault();
+      if(!user){showToast('Please log in to send a message');navigate('#/auth');return;}
+      const form=event.target;
+      const data={
+        user_id:user.id,
+        full_name:form.elements.full_name.value.trim(),
+        email:form.elements.email.value.trim(),
+        message:form.elements.message.value.trim()
+      };
+      const saved=await sb.from('contact_messages').insert(data);
+      if(saved.error){showToast('Message could not be saved: '+saved.error.message);return;}
+      showToast('Message saved successfully');form.reset();
+    }
+    if(event.target.id==='lg-checkout-form'){
+      event.preventDefault();
+      if(!user){navigate('#/auth');return;}
+      const items=window.cart||[];
+      if(!items.length){showToast('Your cart is empty');return;}
+      const cartResult=await saveCart(items);
+      if(cartResult?.error){showToast('Cart could not be saved: '+cartResult.error.message);return;}
+      const payment=$('checkout-payment').value;
+      const result=await sb.rpc('place_order',{
+        p_name:$('checkout-name').value.trim(),
+        p_phone:$('checkout-phone').value.trim(),
+        p_address:$('checkout-address').value.trim(),
+        p_payment:payment
+      });
+      if(result.error){showToast('Order could not be placed: '+result.error.message);return;}
+      window.cart=[];
+      localStorage.setItem('lg_cart','[]');
+      updateBadges();
+      showToast('Order saved successfully. Order #'+result.data);
+      setTimeout(()=>navigate('#/track'),700);
+    }
+  });
+
+  window.LGAuth={
+    renderAuth:render,
+    setTab,
+    signOut,
+    getUser:()=>user,
+    saveCart,
+    saveWishlist
+  };
+  if(location.hash.startsWith('#/auth'))render();
+})();
