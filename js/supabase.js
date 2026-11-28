@@ -1,0 +1,1 @@
+window.supabaseClient = window.supabase.createClient("https://zobtzwpuciucgvyqvgvo.supabase.co","sb_publishable_cK8Fh1ITAD2BYA8IB1_n9g_2EIJPgh1",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
