@@ -1178,6 +1178,8 @@ const BRANDS_DATA = [
 
 let cart = JSON.parse(localStorage.getItem('lg_cart') || '[]');
 let wishlist = JSON.parse(localStorage.getItem('lg_wishlist') || '[]');
+Object.defineProperty(window,'cart',{get:()=>cart,set:value=>{cart=value;}});
+Object.defineProperty(window,'wishlist',{get:()=>wishlist,set:value=>{wishlist=value;}});
 
 function saveCart() { localStorage.setItem('lg_cart', JSON.stringify(cart)); updateBadges(); if(window.LGAuth) LGAuth.saveCart(cart); }
 function saveWishlist() { localStorage.setItem('lg_wishlist', JSON.stringify(wishlist)); updateBadges(); if(window.LGAuth) LGAuth.saveWishlist(wishlist); }
@@ -1643,10 +1645,10 @@ function renderContactView() {
       </div>
       <div class="form-card">
         <h3 style="font-family:Georgia,serif; font-size:22px; color:var(--gold); margin-bottom:16px;">Send Message</h3>
-        <form onsubmit="event.preventDefault(); window.location.href='mailto:mnandu00116@gmail.com?subject=LaptopGuard Inquiry&body=' + encodeURIComponent(document.getElementById('msg-text').value);">
-          <div class="form-group"><label>Full Name *</label><input type="text" required placeholder="Your Name"></div>
-          <div class="form-group"><label>Email Address *</label><input type="email" required placeholder="name@domain.com"></div>
-          <div class="form-group"><label>Message *</label><textarea id="msg-text" rows="4" required placeholder="How can we assist you?"></textarea></div>
+        <form id="lg-contact-form">
+          <div class="form-group"><label>Full Name *</label><input name="full_name" type="text" required placeholder="Your Name"></div>
+          <div class="form-group"><label>Email Address *</label><input name="email" type="email" required placeholder="name@domain.com"></div>
+          <div class="form-group"><label>Message *</label><textarea name="message" id="msg-text" rows="4" required placeholder="How can we assist you?"></textarea></div>
           <button type="submit" class="btn-gold" style="width:100%; justify-content:center;">Send Message to LaptopGuard</button>
         </form>
       </div>
@@ -1720,19 +1722,18 @@ function renderCheckoutView() { if(!window.LGAuth || !LGAuth.getUser()){showToas
     <div class="breadcrumb"><a onclick="navigate('#/')">Home</a> <span>/</span> <span class="current">Checkout</span></div>
     <div class="form-card" style="max-width:680px; margin:0 auto;">
       <h2 style="font-family:Georgia,serif; font-size:24px; color:var(--gold); margin-bottom:16px;">Order Checkout</h2>
-      <form onsubmit="event.preventDefault(); showToast('Order submitted successfully! Consignment dispatched.'); setTimeout(()=>navigate('#/track'), 1200);">
-        <div class="form-group"><label>Full Delivery Name *</label><input type="text" required placeholder="Full Name"></div>
-        <div class="form-group"><label>10-Digit Mobile Number *</label><input type="tel" required placeholder="+91-8328310650"></div>
-        <div class="form-group"><label>Full Street Address *</label><input type="text" required placeholder="Street address, city, state, pin"></div>
+      <form id="lg-checkout-form">
+        <div class="form-group"><label>Full Delivery Name *</label><input id="checkout-name" type="text" required placeholder="Full Name"></div>
+        <div class="form-group"><label>10-Digit Mobile Number *</label><input id="checkout-phone" type="tel" required placeholder="+91-9876543210"></div>
+        <div class="form-group"><label>Full Street Address *</label><input id="checkout-address" type="text" required placeholder="Street address, city, state, PIN"></div>
         <div class="form-group"><label>Payment Method *</label>
-          <select style="width:100%; padding:12px; background:#141211; border:1px solid var(--c-border); color:#fff; border-radius:10px;">
-            <option>Instant UPI / QR Code Payment</option>
-            <option>Credit / Debit Card (Visa, MasterCard)</option>
-            <option>Net Banking (HDFC, ICICI, SBI, Axis)</option>
-            <option>Cash on Delivery</option>
+          <select id="checkout-payment" style="width:100%; padding:12px; background:#141211; border:1px solid var(--c-border); color:#fff; border-radius:10px;">
+            <option>Cash on Delivery</option><option>UPI (payment collected separately)</option>
+            <option>Credit / Debit Card (payment collected separately)</option>
+            
           </select>
         </div>
-        <button type="submit" class="btn-gold" style="width:100%; justify-content:center; margin-top:10px;">Confirm & Place Order</button>
+        <p style="font-size:12px;color:var(--text-muted);margin:8px 0">Demo checkout only. No payment is processed by this website.</p><button type="submit" class="btn-gold" style="width:100%; justify-content:center; margin-top:10px;">Save Order</button>
       </form>
     </div>
   `;
