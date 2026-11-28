@@ -1212,7 +1212,7 @@ function toggleWishlist(id) {
   if (window.location.hash.startsWith('#/wishlist')) renderWishlistView();
 }
 
-async function addToCart(id) {
+async async function addToCart(id) {
   const prod = PRODUCTS.find(p => p.id === id);
   if (!prod) return;
   const item = cart.find(c => c.id === id);
