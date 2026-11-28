@@ -1181,7 +1181,7 @@ let wishlist = JSON.parse(localStorage.getItem('lg_wishlist') || '[]');
 Object.defineProperty(window,'cart',{get:()=>cart,set:value=>{cart=value;}});
 Object.defineProperty(window,'wishlist',{get:()=>wishlist,set:value=>{wishlist=value;}});
 
-function saveCart() { localStorage.setItem('lg_cart', JSON.stringify(cart)); updateBadges(); if(window.LGAuth) LGAuth.saveCart(cart); }
+function saveCart() { localStorage.setItem('lg_cart', JSON.stringify(cart)); updateBadges(); return window.LGAuth ? LGAuth.saveCart(cart) : Promise.resolve({error:null}); }
 function saveWishlist() { localStorage.setItem('lg_wishlist', JSON.stringify(wishlist)); updateBadges(); if(window.LGAuth) LGAuth.saveWishlist(wishlist); }
 function updateBadges() {
   const bCart = document.getElementById('badge-cart');
@@ -1212,14 +1212,22 @@ function toggleWishlist(id) {
   if (window.location.hash.startsWith('#/wishlist')) renderWishlistView();
 }
 
-function addToCart(id) {
+async function addToCart(id) {
   const prod = PRODUCTS.find(p => p.id === id);
   if (!prod) return;
   const item = cart.find(c => c.id === id);
-  if (item) item.qty += 1;
+  if (item) item.qty = Math.min(10, item.qty + 1);
   else cart.push({ id, qty: 1 });
-  saveCart();
-  showToast(`Added ${prod.name} to Cart 🛒`);
+  const result = await saveCart();
+  showToast(result?.error ? 'Cart save failed: ' + result.error.message : `Added ${prod.name} to Cart 🛒`);
+}
+async function changeCartQty(id, delta) {
+  const item = cart.find(c => c.id === id); if (!item) return;
+  item.qty = Math.max(0, Math.min(10, item.qty + delta));
+  if (item.qty === 0) cart = cart.filter(c => c.id !== id);
+  const result = await saveCart();
+  if (result?.error) showToast('Cart update failed: ' + result.error.message);
+  renderCartView();
 }
 
 function navigate(hash) {
@@ -1700,7 +1708,7 @@ function renderCartView() {
                 <h4 style="font-size:16px;">${i.name}</h4>
                 <div style="color:var(--gold); font-weight:700;">${formatINR(i.price)} × ${i.qty}</div>
               </div>
-              <button onclick="cart = cart.filter(c => c.id !== ${i.id}); saveCart(); renderCartView();" style="color:var(--danger); font-size:13px;">Remove</button>
+              <div style="display:flex;align-items:center;gap:8px"><button onclick="changeCartQty(${i.id},-1)" aria-label="Decrease quantity">−</button><strong>${i.qty}</strong><button onclick="changeCartQty(${i.id},1)" aria-label="Increase quantity">+</button><button onclick="changeCartQty(${i.id},-${i.qty})" style="color:var(--danger);font-size:13px;margin-left:8px">Remove</button></div>
             </div>
           `).join('')}
         </div>
