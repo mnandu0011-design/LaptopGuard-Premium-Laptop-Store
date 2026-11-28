@@ -109,6 +109,10 @@ The current frontend still uses its existing direct Supabase integration. The Ex
 
 The frontend must be configured to use the deployed API URL before it can use the Express API.
 
+## Project developer
+
+**Name:** MARAMREDDY SHIVA NANDHESWARA REDDY
+
 ## Project objective
 
 The objective of LaptopGuard is to demonstrate the development of a laptop-store website with a frontend, user authentication, database storage, and a Node.js/Express backend.
