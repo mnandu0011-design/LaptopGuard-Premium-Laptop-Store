@@ -1,0 +1,1 @@
+window.LGUserPage = { render: function(){ document.getElementById('main-view').innerHTML = '<section class="auth-shell"><h2>My Account</h2></section>'; } };
